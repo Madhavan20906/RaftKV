@@ -16,7 +16,7 @@ The Raft implementation is written from scratch. It is not derived from the MIT 
 | gRPC multi-process cluster, CLI, Docker Compose, Prometheus, Grafana dashboard | Done, checked by hand |
 | Deterministic simulator + Porcupine | Done: 30,000 seeds, 0 violations |
 | Chaos runs on real processes (kill -9, toxiproxy partitions and latency, disk full) | Done: 5 runs, 0 violations |
-| CI (vet, unit, race, sharded simulator runs, chaos, docker build) | Workflow written, **not yet run on GitHub** |
+| CI (vet, unit, race, simulator split over 4 jobs, chaos, docker build) | Passing: each push runs 30,000 simulator seeds and 2 chaos runs; nightly runs 300,000 seeds |
 | Sharding (shard controller + live migration) | **Not built.** See [Limitations](#limitations) |
 | Membership changes (adding/removing nodes) | Not built |
 
@@ -166,7 +166,6 @@ These are real and you should be ready to talk about them.
 - **Leases assume bounded clock drift**, like every lease scheme. They are off by default.
 - **Benchmarks run on one VM.** All nodes and the load generator share 4 vCPUs and one disk, so the numbers show relative effects (batching, cluster size) better than absolute capacity.
 - **No etcd comparison** was run.
-- **CI has not run on GitHub yet**; it was written and its steps were run locally.
 
 ## Interview prep: where to look in the code
 
