@@ -39,6 +39,7 @@ func main() {
 		lease         = flag.Bool("lease-read", false, "serve reads under a leader lease (assumes bounded clock drift)")
 		snapEvery     = flag.Uint64("snapshot-every", 10000, "applied entries between snapshots")
 		noDedup       = flag.Bool("unsafe-no-dedup", false, "UNSAFE: turn off exactly-once (to show the chaos test catches duplicate writes)")
+		netDelay      = flag.Duration("bench-net-delay", 0, "benchmarks only: hold each incoming Raft message this long, to emulate latency between machines")
 		noSync        = flag.Bool("unsafe-no-fsync", false, "UNSAFE: skip fsync (for measuring its cost only)")
 	)
 	flag.Parse()
@@ -74,6 +75,7 @@ func main() {
 		MaxInflight: *inflight, MaxBatch: *batch, PreVote: *preVote, CheckQuorum: *checkQuorum,
 		LeaseRead: *lease, SnapshotEvery: *snapEvery, NoSync: *noSync, FailAfterBytes: failAfter,
 		UnsafeNoDedup: *noDedup,
+		NetDelay:      *netDelay,
 		Logger:        logger,
 	})
 	if err != nil {

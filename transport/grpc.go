@@ -158,10 +158,31 @@ type Receiver struct {
 	pb.UnimplementedRaftServer
 	Self raft.NodeID
 	Step func(raft.Message)
+	// Delay holds every incoming message for this long before stepping it,
+	// in arrival order. It emulates network latency between nodes for
+	// benchmarks; leave it zero in real use.
+	Delay time.Duration
+}
+
+type delayed struct {
+	at time.Time
+	m  raft.Message
 }
 
 // Stream implements pb.RaftServer.
 func (r *Receiver) Stream(st pb.Raft_StreamServer) error {
+	step := r.Step
+	if r.Delay > 0 {
+		line := make(chan delayed, 1<<16)
+		defer close(line)
+		go func() {
+			for d := range line {
+				time.Sleep(time.Until(d.at))
+				r.Step(d.m)
+			}
+		}()
+		step = func(m raft.Message) { line <- delayed{time.Now().Add(r.Delay), m} }
+	}
 	for {
 		b, err := st.Recv()
 		if err != nil {
@@ -170,7 +191,7 @@ func (r *Receiver) Stream(st pb.Raft_StreamServer) error {
 		for _, pm := range b.Messages {
 			m := FromProto(pm)
 			if m.To == r.Self {
-				r.Step(m)
+				step(m)
 			}
 		}
 	}

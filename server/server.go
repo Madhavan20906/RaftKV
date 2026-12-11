@@ -49,6 +49,9 @@ type Config struct {
 	// session table: a retried write is applied again. It exists only to
 	// show that the chaos test catches duplicated writes.
 	UnsafeNoDedup bool
+	// NetDelay delays every incoming Raft message (benchmarks only: it
+	// emulates latency between machines).
+	NetDelay time.Duration
 
 	RequestTimeout time.Duration
 	Logger         *log.Logger
@@ -170,7 +173,7 @@ func New(cfg Config) (*Server, error) {
 
 	s.grpc = grpc.NewServer(transport.ServerOptions()...)
 	pb.RegisterKVServer(s.grpc, s)
-	pb.RegisterRaftServer(s.grpc, &transport.Receiver{Self: cfg.ID, Step: s.node.Step})
+	pb.RegisterRaftServer(s.grpc, &transport.Receiver{Self: cfg.ID, Step: s.node.Step, Delay: cfg.NetDelay})
 	go func() {
 		if err := s.grpc.Serve(lis); err != nil && !errors.Is(err, grpc.ErrServerStopped) {
 			cfg.Logger.Printf("grpc: %v", err)
