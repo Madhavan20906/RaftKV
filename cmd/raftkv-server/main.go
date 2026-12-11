@@ -38,6 +38,7 @@ func main() {
 		checkQuorum   = flag.Bool("check-quorum", true, "leader steps down without a quorum")
 		lease         = flag.Bool("lease-read", false, "serve reads under a leader lease (assumes bounded clock drift)")
 		snapEvery     = flag.Uint64("snapshot-every", 10000, "applied entries between snapshots")
+		noDedup       = flag.Bool("unsafe-no-dedup", false, "UNSAFE: turn off exactly-once (to show the chaos test catches duplicate writes)")
 		noSync        = flag.Bool("unsafe-no-fsync", false, "UNSAFE: skip fsync (for measuring its cost only)")
 	)
 	flag.Parse()
@@ -72,7 +73,8 @@ func main() {
 		TickInterval: *tick, ElectionTick: *electionTicks, HeartbeatTick: *hbTicks,
 		MaxInflight: *inflight, MaxBatch: *batch, PreVote: *preVote, CheckQuorum: *checkQuorum,
 		LeaseRead: *lease, SnapshotEvery: *snapEvery, NoSync: *noSync, FailAfterBytes: failAfter,
-		Logger: logger,
+		UnsafeNoDedup: *noDedup,
+		Logger:        logger,
 	})
 	if err != nil {
 		logger.Fatalf("start: %v", err)

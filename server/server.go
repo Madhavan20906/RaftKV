@@ -45,6 +45,10 @@ type Config struct {
 	SnapshotEvery  uint64 // applied entries between snapshots
 	NoSync         bool   // unsafe, for measuring fsync cost only
 	FailAfterBytes int64  // fault injection: disk full after N bytes
+	// UnsafeNoDedup drops the client ID from writes, which turns off the
+	// session table: a retried write is applied again. It exists only to
+	// show that the chaos test catches duplicated writes.
+	UnsafeNoDedup bool
 
 	RequestTimeout time.Duration
 	Logger         *log.Logger
@@ -395,7 +399,11 @@ func (s *Server) Get(ctx context.Context, req *pb.GetRequest) (*pb.GetResponse, 
 func (s *Server) write(ctx context.Context, op kv.Op, req *pb.WriteRequest) (*pb.WriteResponse, error) {
 	start := time.Now()
 	resp := &pb.WriteResponse{}
-	_, err := s.propose(ctx, kv.Command{Op: op, ClientID: req.ClientId, Seq: req.Seq, Key: req.Key, Value: req.Value})
+	cmd := kv.Command{Op: op, ClientID: req.ClientId, Seq: req.Seq, Key: req.Key, Value: req.Value}
+	if s.cfg.UnsafeNoDedup {
+		cmd.ClientID, cmd.Seq = 0, 0
+	}
+	_, err := s.propose(ctx, cmd)
 	if err != nil {
 		resp.Header = s.errHeader(err)
 	} else {

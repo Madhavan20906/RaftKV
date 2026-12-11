@@ -1,0 +1,10 @@
+global:
+  scrape_interval: 2s
+scrape_configs:
+  - job_name: raftkv
+    static_configs:
+      - targets: ["n1:9100", "n2:9100", "n3:9100", "n4:9100", "n5:9100"]
+    relabel_configs:
+      - source_labels: [__address__]
+        regex: "(n[0-9]+):.*"
+        target_label: node

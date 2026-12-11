@@ -1,0 +1,73 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: "0 3 * * *" # nightly: more seeds and a longer chaos run
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: go vet ./...
+      - run: test -z "$(gofmt -l .)" || (gofmt -l . && exit 1)
+      - run: go test -count=1 ./...
+      - run: go test -race -count=1 ./raft ./storage ./node ./server ./kv
+
+  simulation:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Randomized simulation (each shard runs a different seed range)
+        env:
+          RAFTKV_SEEDS: ${{ github.event_name == 'schedule' && '25000' || '2500' }}
+          RAFTKV_VIZ_DIR: ${{ github.workspace }}/viz
+        run: |
+          mkdir -p viz
+          export RAFTKV_FIRST_SEED=$(( ${{ matrix.shard }} * 1000000 + ${{ github.run_number }} * 100000 ))
+          go test -count=1 -timeout 120m ./sim -run 'TestRandomized' -v | grep -E 'seeds|FAIL|replay|ok'
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: porcupine-sim-${{ matrix.shard }}
+          path: viz/
+
+  chaos:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: go install github.com/Shopify/toxiproxy/v2/cmd/server@v2.9.0 && mv "$(go env GOPATH)/bin/server" "$(go env GOPATH)/bin/toxiproxy-server"
+      - run: make build
+      - name: Chaos run against real processes
+        run: |
+          mkdir -p viz
+          PATH=$PATH:$(go env GOPATH)/bin ./bin/raftkv-chaos --nodes 5 \
+            --duration ${{ github.event_name == 'schedule' && '120s' || '45s' }} \
+            --runs ${{ github.event_name == 'schedule' && '5' || '2' }} \
+            --seed ${{ github.run_number }} --viz viz
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: porcupine-chaos
+          path: viz/
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t raftkv:local .

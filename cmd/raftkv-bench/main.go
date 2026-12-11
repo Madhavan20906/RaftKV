@@ -33,6 +33,7 @@ import (
 )
 
 type result struct {
+	Label      string  `json:"label,omitempty"`
 	Mode       string  `json:"mode"`
 	Nodes      int     `json:"nodes,omitempty"`
 	ServerArgs string  `json:"server_args,omitempty"`
@@ -72,6 +73,7 @@ func main() {
 		keys       = flag.Int("keys", 100000, "key space")
 		readRatio  = flag.Float64("read-ratio", 0, "fraction of operations that are reads")
 		runs       = flag.Int("runs", 20, "failover mode: number of leader kills")
+		label      = flag.String("label", "", "name for this setup in the JSON output")
 		jsonOut    = flag.String("json", "", "append the result as a JSON line to this file")
 	)
 	flag.Parse()
@@ -118,6 +120,7 @@ func main() {
 	res.Nodes = len(addrs)
 	res.ServerArgs = *serverArgs
 	res.Machine = machine()
+	res.Label = *label
 	b, _ := json.MarshalIndent(res, "", "  ")
 	fmt.Println(string(b))
 	if *jsonOut != "" {

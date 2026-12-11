@@ -1,0 +1,69 @@
+# Five RaftKV nodes, Prometheus and Grafana.
+#
+#   docker compose -f deploy/docker-compose.yml up -d --build
+#   docker compose -f deploy/docker-compose.yml run --rm cli put hello world
+#   docker compose -f deploy/docker-compose.yml run --rm cli status
+#   docker compose -f deploy/docker-compose.yml kill n1      # watch a new leader take over
+#
+# Grafana: http://localhost:3000 (anonymous viewer, dashboard "RaftKV").
+# Prometheus: http://localhost:9090.
+
+x-node: &node
+  build:
+    context: ..
+  image: raftkv:local
+  restart: unless-stopped
+
+services:
+  n1:
+    <<: *node
+    command: ["--id=1", "--cluster=1=n1:7000,2=n2:7000,3=n3:7000,4=n4:7000,5=n5:7000", "--listen=0.0.0.0:7000", "--data=/data", "--metrics=0.0.0.0:9100"]
+    ports: ["7001:7000"]
+    volumes: ["n1:/data"]
+  n2:
+    <<: *node
+    command: ["--id=2", "--cluster=1=n1:7000,2=n2:7000,3=n3:7000,4=n4:7000,5=n5:7000", "--listen=0.0.0.0:7000", "--data=/data", "--metrics=0.0.0.0:9100"]
+    ports: ["7002:7000"]
+    volumes: ["n2:/data"]
+  n3:
+    <<: *node
+    command: ["--id=3", "--cluster=1=n1:7000,2=n2:7000,3=n3:7000,4=n4:7000,5=n5:7000", "--listen=0.0.0.0:7000", "--data=/data", "--metrics=0.0.0.0:9100"]
+    ports: ["7003:7000"]
+    volumes: ["n3:/data"]
+  n4:
+    <<: *node
+    command: ["--id=4", "--cluster=1=n1:7000,2=n2:7000,3=n3:7000,4=n4:7000,5=n5:7000", "--listen=0.0.0.0:7000", "--data=/data", "--metrics=0.0.0.0:9100"]
+    ports: ["7004:7000"]
+    volumes: ["n4:/data"]
+  n5:
+    <<: *node
+    command: ["--id=5", "--cluster=1=n1:7000,2=n2:7000,3=n3:7000,4=n4:7000,5=n5:7000", "--listen=0.0.0.0:7000", "--data=/data", "--metrics=0.0.0.0:9100"]
+    ports: ["7005:7000"]
+    volumes: ["n5:/data"]
+
+  cli:
+    image: raftkv:local
+    profiles: ["tools"]
+    entrypoint: ["raftkv-cli", "--servers=n1:7000,n2:7000,n3:7000,n4:7000,n5:7000"]
+
+  prometheus:
+    image: prom/prometheus:v2.54.1
+    volumes: ["./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro"]
+    ports: ["9090:9090"]
+
+  grafana:
+    image: grafana/grafana:11.2.0
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: "Viewer"
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports: ["3000:3000"]
+
+volumes:
+  n1: {}
+  n2: {}
+  n3: {}
+  n4: {}
+  n5: {}
