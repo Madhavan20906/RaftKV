@@ -6,15 +6,15 @@ import "testing"
 // to leaders that append a no-op when elected. It returns the harness so
 // the caller can inspect what got committed.
 //
-//	1. S1 leads term 1; the no-op at index 1 commits everywhere.
-//	2. S1 appends X at index 2, which only reaches S2. S1 is cut off.
-//	3. S5 wins term 2 (votes S3, S4, S5) and appends its no-op at index 2,
-//	   which reaches nobody. S5 is cut off.
-//	4. S1 wins term 3 (votes S1, S2, S3), appends a no-op at index 3, and
-//	   copies X to S3 but not the new no-op. Now X (term 1) is on S1, S2
-//	   and S3: a majority.
-//	5. S1 crashes. S5 wins term 4 with votes from S3 and S4, because its
-//	   last entry (term 2) beats theirs (term 1). It overwrites index 2.
+//  1. S1 leads term 1; the no-op at index 1 commits everywhere.
+//  2. S1 appends X at index 2, which only reaches S2. S1 is cut off.
+//  3. S5 wins term 2 (votes S3, S4, S5) and appends its no-op at index 2,
+//     which reaches nobody. S5 is cut off.
+//  4. S1 wins term 3 (votes S1, S2, S3), appends a no-op at index 3, and
+//     copies X to S3 but not the new no-op. Now X (term 1) is on S1, S2
+//     and S3: a majority.
+//  5. S1 crashes. S5 wins term 4 with votes from S3 and S4, because its
+//     last entry (term 2) beats theirs (term 1). It overwrites index 2.
 //
 // Whether X was ever reported committed decides whether step 5 is a bug.
 func runFigure8(t *testing.T, unsafe bool) *harness {
