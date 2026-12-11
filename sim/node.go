@@ -2,6 +2,7 @@ package sim
 
 import (
 	"math/rand"
+	"slices"
 
 	"github.com/Madhavan20906/RaftKV/kv"
 	"github.com/Madhavan20906/RaftKV/raft"
@@ -126,9 +127,9 @@ func (n *node) process() {
 				n.s.fail("node %d: bad snapshot: %v", n.id, err)
 			}
 			n.applied = rd.Snapshot.Index
-			for idx, w := range n.writes {
+			for _, idx := range sortedKeys(n.writes) {
 				if idx <= n.applied {
-					n.s.respond(w.client, clientResp{opID: w.opID, notLeader: true})
+					n.s.respond(n.writes[idx].client, clientResp{opID: n.writes[idx].opID, notLeader: true})
 					delete(n.writes, idx)
 				}
 			}
@@ -158,11 +159,15 @@ func (n *node) onSoftState(ss raft.SoftState) {
 		// Lost leadership: in-flight requests may or may not commit. Tell
 		// clients to retry; the session table makes retries safe.
 		n.wasLeader = false
-		for idx, w := range n.writes {
+		// Iterate in key order: map order is random and would make the
+		// simulation non-deterministic.
+		for _, idx := range sortedKeys(n.writes) {
+			w := n.writes[idx]
 			n.s.respond(w.client, clientResp{opID: w.opID, notLeader: true, hint: ss.Lead})
 			delete(n.writes, idx)
 		}
-		for id, w := range n.reads {
+		for _, id := range sortedKeys(n.reads) {
+			w := n.reads[id]
 			n.s.respond(w.client, clientResp{opID: w.opID, notLeader: true, hint: ss.Lead})
 			delete(n.reads, id)
 		}
@@ -258,4 +263,13 @@ func (n *node) handleClient(r clientReq) {
 	}
 	n.writes[idx] = writeWaiter{term: term, client: r.client, opID: r.opID}
 	n.process()
+}
+
+func sortedKeys[V any](m map[uint64]V) []uint64 {
+	keys := make([]uint64, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	slices.Sort(keys)
+	return keys
 }
